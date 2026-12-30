@@ -527,6 +527,17 @@ export function getLocalSkillNuxReply({ message, role = 'visitor', context = {} 
         : (hi ? `⭐ Jab business aapka submitted work approve karta hai, tab aapko **rating & review** milta hai jo aapki profile visibility aur leaderboard rank badhata hai!` : `⭐ Once a business approves your submission, you receive a **rating & review** that boosts your profile visibility and leaderboard rank!`),
     },
     {
+      id: 'whatsapp_contact',
+      phrases: [
+        ['whatsapp', 10], ['whatshapp', 10], ['whatsap', 10], ['whtsapp', 10],
+        ['watsapp', 10], ['whastapp', 10], ['wa number', 10], ['helpline', 9],
+        ['phone number', 9], ['call number', 9], ['number', 4],
+      ],
+      reply: () => hi
+        ? `📲 **SkillNux WhatsApp Helpline:**\n• Number: **+91 88922 41108**\n• Direct Chat: https://wa.me/918892241108\n• Email: **support@skillnux.in**\n\nMilestone updates aur escrow confirmations WhatsApp par bhi milte hain!`
+        : `📲 **SkillNux WhatsApp Helpline:**\n• Number: **+91 88922 41108**\n• Direct Chat: https://wa.me/918892241108\n• Email: **support@skillnux.in**\n\nYou also receive milestone updates and escrow confirmations on WhatsApp!`,
+    },
+    {
       id: 'support_contact',
       phrases: [
         ['support', 8], ['contact', 8], ['customer care', 9], ['email', 6], ['whatsapp', 7],
@@ -534,8 +545,8 @@ export function getLocalSkillNuxReply({ message, role = 'visitor', context = {} 
         ['help', 4], ['stuck', 5],
       ],
       reply: () => hi
-        ? `🛠️ **SkillNux Support:**\n• Email: **support@skillnux.in**\n• Koi error ya issue aa raha hai to yahan exact message/step batao — main turant sahi solution dunga!`
-        : `🛠️ **SkillNux Support:**\n• Email: **support@skillnux.in**\n• If you're facing an error, describe what happened and I'll guide you step by step!`,
+        ? `🛠️ **SkillNux Support:**\n• WhatsApp Helpline: **+91 88922 41108**\n• Email: **support@skillnux.in**\n• Koi error ya issue aa raha hai to yahan exact message/step batao — main turant sahi solution dunga!`
+        : `🛠️ **SkillNux Support:**\n• WhatsApp Helpline: **+91 88922 41108**\n• Email: **support@skillnux.in**\n• If you're facing an error, describe what happened and I'll guide you step by step!`,
     },
     {
       id: 'skill_tips',
