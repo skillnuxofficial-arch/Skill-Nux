@@ -6,6 +6,8 @@ import RevealText from '../components/RevealText';
 import PageEntrance from '../components/PageEntrance';
 import ScrollReveal from '../components/ScrollReveal';
 import confetti from 'canvas-confetti';
+import ChatMessageText from '../components/ChatMessageText';
+import { getSkillNuxAIReply } from '../utils/skillnuxAI';
 import '../dashboards-theme.css';
 
 const allSkills = [
@@ -209,11 +211,12 @@ export default function BusinessDashboard() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !activeConvo) return;
+    const sentText = chatInput.trim();
+    if (!sentText || !activeConvo) return;
 
     const newMsg = {
       sender: user.email,
-      text: chatInput,
+      text: sentText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
@@ -237,24 +240,40 @@ export default function BusinessDashboard() {
       console.warn("Supabase chat write offline:", errVal);
     }
 
-    // Simulated student reply
-    setTimeout(() => {
-      const replies = [
-        'On it! Will update you once the milestone is drafted.',
-        'Thanks for the clarification. Proceeding with revised scope now!',
-        'Noted! The deliverable link will be submitted by EOD.',
-        'Perfect, I have got the requirements. Starting work immediately!'
-      ];
-      const replyMsg = {
-        sender: activeConvo.email,
-        text: replies[Math.floor(Math.random() * replies.length)],
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-      };
-      const responseList = [...updated, replyMsg];
-      localStorage.setItem(chatKey, JSON.stringify(responseList));
-      localStorage.setItem(reverseChatKey, JSON.stringify(responseList));
-      setMessages(responseList);
-    }, 1500);
+    // SkillNux AI response (uses /api/chat if configured on Vercel, else accurate local engine)
+    const history = updated.slice(-10).map(m => ({
+      role: m.sender === user.email ? 'user' : 'assistant',
+      text: m.text
+    }));
+
+    const { text: aiReply } = await getSkillNuxAIReply({
+      message: sentText,
+      history,
+      role: 'business',
+      context: {
+        user: {
+          name: user.owner_name,
+          business_name: user.business_name,
+          business_type: user.business_type,
+          city: user.city,
+          email: user.email,
+        },
+        allProjects: myProjects.map(p => ({ title: p.title, budget: p.budget, status: p.status })),
+        submittedProjects: myProjects.filter(p => p.status === 'submitted').map(p => ({ title: p.title, budget: p.budget })),
+        completedProjects: myProjects.filter(p => p.status === 'completed').map(p => ({ title: p.title, budget: p.budget })),
+        favouritesCount: favourites.length,
+      }
+    });
+
+    const replyMsg = {
+      sender: activeConvo.email,
+      text: aiReply,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    };
+    const responseList = [...updated, replyMsg];
+    localStorage.setItem(chatKey, JSON.stringify(responseList));
+    localStorage.setItem(reverseChatKey, JSON.stringify(responseList));
+    setMessages(responseList);
   };
 
   // ── Project Actions ─────────────────────────────────────────────────────────
@@ -927,7 +946,7 @@ export default function BusinessDashboard() {
                           const isSentByMe = m.sender === user.email;
                           return (
                             <div key={idx} className={`chat-bubble-wrap ${isSentByMe ? 'sent' : 'received'}`}>
-                              <div className="chat-bubble">{m.text}</div>
+                              <div className="chat-bubble"><ChatMessageText text={m.text} /></div>
                               <div className="chat-bubble-meta">{m.timestamp}</div>
                             </div>
                           );

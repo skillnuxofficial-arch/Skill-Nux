@@ -8,6 +8,8 @@ import '../dashboards-theme.css';
 import SupportChatBox from '../components/SupportChatBox';
 import PageEntrance from '../components/PageEntrance';
 import ScrollReveal from '../components/ScrollReveal';
+import ChatMessageText from '../components/ChatMessageText';
+import { getSkillNuxAIReply } from '../utils/skillnuxAI';
 
 const allSkills = [
   'SEO & SEM', 'Social Media Management', 'Content Writing', 'Email Marketing', 'YouTube & Blog', 'Paid Ads',
@@ -270,11 +272,12 @@ export default function StudentDashboard() {
 
   const handleSendMessage = async (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !activeConvo) return;
+    const sentText = chatInput.trim();
+    if (!sentText || !activeConvo) return;
 
     const newMessage = {
       sender: user.email,
-      text: chatInput,
+      text: sentText,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
@@ -299,86 +302,70 @@ export default function StudentDashboard() {
       console.warn("Supabase chat write offline:", errVal);
     }
 
-    // Smart Q&A Bot — reads message and replies contextually
+    // SkillNux AI — calls /api/chat (if AI key configured on Vercel), else uses accurate local engine
     setBotTyping(true);
-    setTimeout(() => {
-      setBotTyping(false);
-      const q = chatInput.toLowerCase();
+    try {
+      const studentActiveProjects = liveProjects.filter(p => p.assigned_student_email === user.email && (p.status === 'in_progress' || p.status === 'revision'));
+      const studentSubmittedProjects = liveProjects.filter(p => p.assigned_student_email === user.email && p.status === 'submitted');
+      const rankIdx = leaderboard.findIndex(l => l.email === user.email);
+      const currentRank = rankIdx >= 0 ? rankIdx + 1 : '-';
+      const ahead = rankIdx > 0 ? leaderboard[rankIdx - 1] : null;
+      const myEntry = rankIdx >= 0 ? leaderboard[rankIdx] : null;
+      const pointsToNext = ahead && myEntry
+        ? Math.max(0, Number(ahead.score || 0) - Number(myEntry.score || 0))
+        : 0;
 
-      const getBotReply = (msg) => {
-        // Payment / Escrow
-        if (/payment|escrow|paise|money|rupee|₹|upi|paid|release|transfer|withdraw/.test(msg))
-          return `💳 Your escrow payment is safely locked and will be released via UPI to your registered ID (${user.upi_id || 'not set'}) immediately after we approve your deliverables. No delays guaranteed!`;
+      const history = updated.slice(-10).map(m => ({
+        role: m.sender === user.email ? 'user' : 'assistant',
+        text: m.text
+      }));
 
-        // Deadline / Time
-        if (/deadline|kab|when|time|date|due|submit|last date/.test(msg))
-          return `📅 The project deadline is as per the milestone agreement. Please submit your deliverables from the "My Projects" tab before the due date. Need an extension? Message us here!`;
-
-        // Status / Progress
-        if (/status|progress|update|work|done|complete|finish|kya hua/.test(msg))
-          return `📊 Current milestone status: ${liveProjects.find(p => p.assigned_student_email === user.email)?.status?.replace('_', ' ').toUpperCase() || 'IN PROGRESS'}. Keep going — you're doing great! 🚀`;
-
-        // How to submit
-        if (/submit|deliver|upload|link|figma|github|kaise bhejun|kaise submit/.test(msg))
-          return `🚀 To submit your work: Go to "My Projects" tab → find your active milestone → click "Submit Work" → paste your Figma/GitHub/Drive link + notes. Easy!`;
-
-        // Skills / Certificates
-        if (/skill|certificate|cert|badge|verified|level|quiz|score/.test(msg))
-          return `🏅 Your skill score is ${user.score || 0}/5 and your level is "${user.level || 'Beginner'}". Complete more gigs to unlock Expert badges and a verified certificate!`;
-
-        // Help / Support
-        if (/help|support|problem|issue|error|nahi chal raha|stuck|confused/.test(msg))
-          return `🛠️ No worries! For platform issues contact: support@skillnux.in. For project queries, describe your problem here and we'll resolve it within 2 hours. We're always here for you!`;
-
-        // Hello / Greet
-        if (/hello|hi|hey|namaste|hii|good morning|good evening|sup|wassup/.test(msg))
-          return `👋 Hey ${user.name?.split(' ')[0] || 'there'}! Great to hear from you. How can we assist you with your milestone today?`;
-
-        // Earning / Salary
-        if (/earn|salary|income|kitna mila|profit|income|kamai/.test(msg))
-          return `💰 You've earned ₹${(totalEarned + (user.earnings || 0)).toLocaleString()} so far on SkillNux! Keep completing milestones to grow your income. Every gig adds to your portfolio too!`;
-
-        // Revision / Change
-        if (/revision|change|edit|modify|redo|update work|changes karo/.test(msg))
-          return `✏️ Need revisions? No problem! Update your submission or re-submit from the "My Projects" tab. We'll review within 24 hours and provide detailed feedback.`;
-
-        // Review / Feedback
-        if (/review|feedback|rating|star|opinion|thoughts/.test(msg))
-          return `⭐ We're reviewing your submission carefully! Once approved, you'll get a 5-star rating on your profile and your escrow payment releases instantly. Stay tuned!`;
-
-        // Project details
-        if (/project|gig|task|milestone|work|assignment/.test(msg))
-          return `📋 Your active milestone details are in the "My Projects" tab. Budget is secured in UPI escrow and releases upon approval. Any specific project query?`;
-
-        // Thank you
-        if (/thank|thanks|shukriya|dhanyawad|appreciated/.test(msg))
-          return `🙏 You're most welcome! That's what we're here for. Best of luck with your milestone — you've got this! 💪`;
-
-        // Leaderboard / Rank
-        if (/rank|leaderboard|position|top|first|college rank/.test(msg))
-          return `🏆 Your current campus rank is among the top performers at ${user.college || 'your college'}! Check the "Leaderboard" tab for your exact position and points needed to rank up.`;
-
-        // Default intelligent fallback
-        const fallbacks = [
-          `✅ Got your message! Our team will get back to you within 2 hours. Meanwhile, check your milestone status in "My Projects".`,
-          `💬 Thanks for reaching out! For urgent queries email: support@skillnux.in or WhatsApp us. We're happy to help!`,
-          `📌 Noted! We're on it. Is there anything specific about your current milestone you'd like us to clarify?`,
-          `🚀 Roger that! Your message has been received. Check the Inbox & Chat tab regularly for updates from our team.`
-        ];
-        return fallbacks[Math.floor(Math.random() * fallbacks.length)];
-      };
+      const { text: aiReply } = await getSkillNuxAIReply({
+        message: sentText,
+        history,
+        role: 'student',
+        context: {
+          user: {
+            name: user.name,
+            email: user.email,
+            college: user.college,
+            course: user.course,
+            year: user.year,
+            skill: user.skill,
+            skills: user.skills,
+            score: user.score,
+            level: user.level,
+            badge: user.badge,
+            upi_id: user.upi_id,
+            earnings: user.earnings,
+            refer_code: user.refer_code,
+          },
+          activeProjects: studentActiveProjects.map(p => ({ title: p.title, budget: p.budget, status: p.status, deadline: p.deadline })),
+          submittedProjects: studentSubmittedProjects.map(p => ({ title: p.title, budget: p.budget, status: p.status })),
+          completedProjects: completedGigs.map(p => ({ title: p.title, budget: p.budget })),
+          totalEarned,
+          totalPending,
+          portfolioCount: portfolio.length,
+          rank: currentRank,
+          totalUsers: leaderboard.length,
+          pointsToNext,
+          nextUserName: ahead?.name || null,
+        }
+      });
 
       const responseMsg = {
         sender: activeConvo.email,
-        text: getBotReply(q),
+        text: aiReply,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
       };
-      
+
       const responseList = [...updated, responseMsg];
       localStorage.setItem(chatKey, JSON.stringify(responseList));
       localStorage.setItem(reverseChatKey, JSON.stringify(responseList));
       setMessages(responseList);
-    }, 1200);
+    } finally {
+      setBotTyping(false);
+    }
   };
 
   const handleAcceptProject = async (proj) => {
@@ -1241,7 +1228,7 @@ export default function StudentDashboard() {
                             return (
                               <div key={idx} className={`chat-bubble-wrap ${isSentByMe ? 'sent' : 'received'}`}>
                                 <div className="chat-bubble">
-                                  {m.text}
+                                  <ChatMessageText text={m.text} />
                                 </div>
                                 <div className="chat-bubble-meta">
                                   {m.timestamp}
