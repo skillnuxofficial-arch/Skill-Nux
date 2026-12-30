@@ -615,7 +615,7 @@ export async function getSkillNuxAIReply({ message, history = [], role = 'visito
   // 1. Try real backend AI endpoint (/api/chat on Vercel) if available
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), 15000);
     const resp = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

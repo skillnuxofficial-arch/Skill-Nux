@@ -46,8 +46,10 @@ function buildContextBlock(role, context) {
 }
 
 async function callGemini({ apiKey, systemPrompt, history, message }) {
-  const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const preferredModel = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+  const modelsToTry = preferredModel === 'gemini-3.5-flash-lite'
+    ? ['gemini-3.5-flash-lite', 'gemini-3.8-flash']
+    : [preferredModel, 'gemini-3.5-flash-lite'];
 
   const contents = [];
   if (Array.isArray(history)) {
@@ -61,28 +63,42 @@ async function callGemini({ apiKey, systemPrompt, history, message }) {
   }
   contents.push({ role: 'user', parts: [{ text: message }] });
 
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: 0.4,
-        maxOutputTokens: 700,
-      },
-    }),
+  const body = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents,
+    generationConfig: {
+      temperature: 0.4,
+      maxOutputTokens: 1000,
+    },
   });
 
-  if (!resp.ok) {
-    throw new Error(`Gemini API error: ${resp.status}`);
+  let lastErr = null;
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': apiKey,
+      },
+      body,
+    });
+
+    if (!resp.ok) {
+      lastErr = new Error(`Gemini API (${model}) error: ${resp.status}`);
+      continue;
+    }
+
+    const data = await resp.json();
+    const reply = data?.candidates?.[0]?.content?.parts
+      ?.filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('')
+      .trim();
+    if (reply) return reply;
   }
-  const data = await resp.json();
-  const reply = data?.candidates?.[0]?.content?.parts
-    ?.map((p) => p.text || '')
-    .join('')
-    .trim();
-  return reply || null;
+
+  throw lastErr || new Error('Gemini returned empty response');
 }
 
 async function callOpenAICompat({ url, apiKey, model, systemPrompt, history, message }) {
