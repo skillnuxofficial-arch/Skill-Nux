@@ -151,12 +151,69 @@ function detectPayoutCalc(text) {
   return amount;
 }
 
+const TYPO_MAP = [
+  [/\b(whatshapp|whatsap|whtsapp|watsapp|whastapp|whatapp)\b/g, 'whatsapp'],
+  [/\b(paymnt|paymet|pyment|pament)\b/g, 'payment'],
+  [/\b(commision|comission|comision|commissn)\b/g, 'commission'],
+  [/\b(passwrd|pasword|pswd|passwod)\b/g, 'password'],
+  [/\b(certficate|certificat|cetificate)\b/g, 'certificate'],
+  [/\b(portflio|portfilio|potfolio)\b/g, 'portfolio'],
+  [/\b(dashbord|dashborad|dahsboard)\b/g, 'dashboard'],
+  [/\b(regster|regisrer|registraion|ragister)\b/g, 'register'],
+  [/\b(ledrboard|leaderbord|leaderborad)\b/g, 'leaderboard'],
+  [/\b(rzorpay|razerpay|razorpai|rozarpay)\b/g, 'razorpay'],
+  [/\b(submision|submisson|submt)\b/g, 'submit'],
+  [/\b(erning|ernings|earnig)\b/g, 'earnings'],
+  [/\b(projs|projct|proejct)\b/g, 'project'],
+  [/\b(acount|accnt|accout)\b/g, 'account'],
+  [/\b(suport|supprot|spport)\b/g, 'support'],
+  [/\b(refnd|refunnd)\b/g, 'refund'],
+  [/\b(prcing|pricin)\b/g, 'pricing'],
+  [/\b(skils|skil)\b/g, 'skill'],
+  [/\b(freelanec|freelans|freelancng)\b/g, 'freelancing'],
+];
+
 function normalizeQuery(str) {
-  return String(str || '')
+  let out = String(str || '')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s₹%+*/^.,()?-]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\s₹%+*/^.,()°?-]/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+  for (const [re, rep] of TYPO_MAP) {
+    out = out.replace(re, rep);
+  }
+  return out;
+}
+
+function tryUnitConversion(raw) {
+  const m = raw.match(/(-?\d+(?:\.\d+)?)\s*(km|m|cm|mm|kg|g|mi|miles?|lb|lbs?|°?c|°?f)\s+(?:to|in|into|me)\s+(km|m|cm|mm|kg|g|mi|miles?|lb|lbs?|°?c|°?f)\b/i);
+  if (!m) return null;
+  const val = parseFloat(m[1]);
+  const from = m[2].toLowerCase().replace(/^°/, '').replace(/s$/, '');
+  const to = m[3].toLowerCase().replace(/^°/, '').replace(/s$/, '');
+  if (!Number.isFinite(val)) return null;
+  const norm = (u) => (u === 'mile' ? 'mi' : u === 'lbs' ? 'lb' : u);
+  const f = norm(from);
+  const t = norm(to);
+
+  // Temperature
+  if (f === 'c' && t === 'f') return `${val}°C = **${((val * 9) / 5 + 32).toFixed(2)}°F**`;
+  if (f === 'f' && t === 'c') return `${val}°F = **${(((val - 32) * 5) / 9).toFixed(2)}°C**`;
+
+  // Length (base: meter)
+  const len = { mm: 0.001, cm: 0.01, m: 1, km: 1000, mi: 1609.344 };
+  if (len[f] && len[t]) {
+    const res = (val * len[f]) / len[t];
+    return `${val} ${f} = **${Number(res.toFixed(4))} ${t}**`;
+  }
+
+  // Weight (base: gram)
+  const wt = { g: 1, kg: 1000, lb: 453.59237 };
+  if (wt[f] && wt[t]) {
+    const res = (val * wt[f]) / wt[t];
+    return `${val} ${f} = **${Number(res.toFixed(4))} ${t}**`;
+  }
+  return null;
 }
 
 function countScore(q, phrases) {
@@ -220,6 +277,12 @@ export function getLocalSkillNuxReply({ message, role = 'visitor', context = {} 
     return hi
       ? `🕒 Aaj **${dateStr}** hai aur abhi time **${timeStr}** hai.`
       : `🕒 Today is **${dateStr}** and the current time is **${timeStr}**.`;
+  }
+
+  // 3b. Exact unit conversions (e.g., "10 km in miles", "37 c to f")
+  const unitRes = tryUnitConversion(raw);
+  if (unitRes) {
+    return `📏 **Conversion:** ${unitRes}`;
   }
 
   // 4. Weighted SkillNux + General Intent Scoring
@@ -547,6 +610,112 @@ export function getLocalSkillNuxReply({ message, role = 'visitor', context = {} 
       reply: () => hi
         ? `🛠️ **SkillNux Support:**\n• WhatsApp Helpline: **+91 88922 41108**\n• Email: **support@skillnux.in**\n• Koi error ya issue aa raha hai to yahan exact message/step batao — main turant sahi solution dunga!`
         : `🛠️ **SkillNux Support:**\n• WhatsApp Helpline: **+91 88922 41108**\n• Email: **support@skillnux.in**\n• If you're facing an error, describe what happened and I'll guide you step by step!`,
+    },
+    {
+      id: 'account_details',
+      phrases: [
+        ['my name', 12], ['mera naam', 12], ['my email', 12], ['mera email', 12],
+        ['my college', 12], ['mera college', 12], ['my course', 12], ['my upi', 12],
+        ['mera upi', 12], ['account details', 11], ['my details', 11], ['my info', 10],
+        ['who am i', 11], ['main kaun', 11],
+      ],
+      reply: () => {
+        if (role === 'student') {
+          return hi
+            ? `👤 **Aapki Account Details:**\n• Name: **${user.name || 'Not set'}**\n• Email: **${user.email || 'Not set'}**\n• College: **${user.college || 'Not set'}**\n• Course: **${user.course || 'Not set'}**\n• Primary Skill: **${user.skill || 'Not set'}**\n• Quiz Score: **${user.score ?? 0}/5** (${user.level || 'Beginner'})\n• UPI ID: **${user.upi_id || 'Not set'}**\n• Referral Code: \`${user.refer_code || 'N/A'}\``
+            : `👤 **Your Account Details:**\n• Name: **${user.name || 'Not set'}**\n• Email: **${user.email || 'Not set'}**\n• College: **${user.college || 'Not set'}**\n• Course: **${user.course || 'Not set'}**\n• Primary Skill: **${user.skill || 'Not set'}**\n• Quiz Score: **${user.score ?? 0}/5** (${user.level || 'Beginner'})\n• UPI ID: **${user.upi_id || 'Not set'}**\n• Referral Code: \`${user.refer_code || 'N/A'}\``;
+        }
+        if (role === 'business') {
+          return `🏢 **Your Business Account:**\n• Business: **${user.business_name || 'Not set'}**\n• Owner: **${user.owner_name || user.name || 'Not set'}**\n• Type: **${user.business_type || 'Not set'}**\n• City: **${user.city || 'Not set'}**\n• Email: **${user.email || 'Not set'}**`;
+        }
+        return hi
+          ? `👤 Apni account details dekhne ke liye pehle **Login** karein (Student ya Business portal).`
+          : `👤 Please **Login** to your Student or Business portal to view your account details.`;
+      },
+    },
+    {
+      id: 'payment_failed',
+      phrases: [
+        ['payment failed', 12], ['payment stuck', 12], ['upi failed', 12], ['not received', 11],
+        ['paise nahi aaye', 13], ['paisa nahi aaya', 13], ['transaction failed', 12],
+        ['failed to pay', 11], ['razorpay error', 12], ['test card', 10],
+      ],
+      reply: () => hi
+        ? `⚠️ **Payment Issue Help:**\n1. Check karein ki **Settings** me sahi **UPI ID** saved hai.\n2. Agar payment fail/deduct hua hai, 5–7 business days me auto-refund ho jata hai.\n3. Razorpay **test mode** me payment test karne ke liye test UPI/card details Razorpay modal me di hoti hain.\n4. Pending payout ya failed txn ke liye project title ke saath contact karein:\n   • WhatsApp: **+91 88922 41108**\n   • Email: **support@skillnux.in**`
+        : `⚠️ **Payment Troubleshooting:**\n1. Verify your **UPI ID** is saved correctly in **Settings**.\n2. If money was deducted on a failed transaction, Razorpay/your bank auto-refunds within **5–7 business days**.\n3. For pending payouts or stuck transactions, share your project title and payment ID with:\n   • WhatsApp: **+91 88922 41108**\n   • Email: **support@skillnux.in**`,
+    },
+    {
+      id: 'privacy_terms',
+      phrases: [
+        ['privacy', 10], ['terms', 10], ['conditions', 9], ['policy', 8],
+        ['data safe', 11], ['upi safe', 11], ['personal data', 10],
+      ],
+      reply: () => hi
+        ? `🔒 **Privacy & Data Safety:**\n• SkillNux aapka naam, email, WhatsApp, college aur UPI ID securely store karta hai.\n• **UPI ID sirf approved payouts bhejne** ke liye use hoti hai.\n• Payments **Razorpay (256-bit SSL)** se protected hain.`
+        : `🔒 **Privacy & Data Safety:**\n• SkillNux securely stores your name, email, WhatsApp, college, and UPI ID.\n• Your **UPI ID is used strictly for releasing approved earnings**.\n• All payments are protected by **Razorpay (256-bit SSL encryption)**.`,
+    },
+    {
+      id: 'delete_account',
+      phrases: [
+        ['delete account', 12], ['remove account', 12], ['deactivate', 11],
+        ['close account', 11], ['account band', 12], ['account delete', 12],
+      ],
+      reply: () => hi
+        ? `🗑️ **Account Delete / Deactivate:**\nAccount delete karne ke liye apne registered email se **support@skillnux.in** par email bhejein (ya WhatsApp **+91 88922 41108** par message karein). Pending escrow payouts pehle clear kiye jayenge.`
+        : `🗑️ **Delete / Deactivate Account:**\nSend a request from your registered email to **support@skillnux.in** (or WhatsApp **+91 88922 41108**). Any pending escrow payouts will be settled first.`,
+    },
+    {
+      id: 'proposal_tips',
+      phrases: [
+        ['proposal', 10], ['pitch', 9], ['cover letter', 10], ['bio', 8],
+        ['how to talk to client', 12], ['client ko kya bolu', 12], ['how to get first client', 12],
+      ],
+      reply: () => hi
+        ? `✍️ **Winning Client Pitch Formula:**\n1. Client ke project ka exact goal summarize karein (1 line).\n2. Apna relevant experience / **Portfolio** sample link share karein.\n3. Clear **delivery time** aur **price** batayein.\n4. Ending: *"Ready to start immediately — shall I share a quick draft/plan?"*`
+        : `✍️ **Winning Client Pitch Formula:**\n1. Restate the client's goal in 1 crisp line.\n2. Share 1–2 relevant **Portfolio** samples.\n3. State your exact **delivery timeline** and clear deliverables.\n4. End with: *"Ready to start right away — would you like a quick draft/plan?"*`,
+    },
+    {
+      id: 'category_skills',
+      phrases: [
+        ['digital marketing skills', 12], ['design skills', 12], ['creative skills', 11],
+        ['tech skills', 12], ['development skills', 11], ['business skills', 12],
+        ['finance skills', 11], ['ai skills', 12], ['automation skills', 11],
+      ],
+      reply: () => {
+        let cat = 'Tech & Development';
+        if (/marketing/.test(q)) cat = 'Digital Marketing';
+        else if (/design|creative/.test(q)) cat = 'Design & Creative';
+        else if (/business|finance/.test(q)) cat = 'Business & Finance';
+        else if (/\bai\b|automation/.test(q)) cat = 'AI & Automation';
+        const list = SKILLS_BY_CATEGORY[cat] || [];
+        return `🎯 **${cat} (${list.length} skills):**\n${list.map((s) => `• ${s}`).join('\n')}`;
+      },
+    },
+    {
+      id: 'definitions',
+      phrases: [
+        ['what is html', 12], ['what is css', 12], ['what is javascript', 12], ['what is react', 12],
+        ['what is seo', 12], ['what is ui/ux', 12], ['what is ux', 11], ['what is api', 12],
+        ['what is ai', 12], ['what is upi', 12], ['what is gst', 12], ['what is freelancing', 12],
+        ['what is figma', 12], ['what is canva', 12], ['html kya', 12], ['css kya', 12],
+        ['seo kya', 12], ['api kya', 12], ['upi kya', 12], ['ai kya', 12], ['freelancing kya', 12],
+        ['gst kya', 12], ['figma kya', 12], ['canva kya', 12], ['react kya', 12],
+      ],
+      reply: () => {
+        if (/\bhtml\b/.test(q)) return '🌐 **HTML (HyperText Markup Language):** Web pages ka structure banane ke liye standard language (headings, text, links, images, forms).';
+        if (/\bcss\b/.test(q)) return '🎨 **CSS (Cascading Style Sheets):** Websites ko style dene ke liye language — colors, fonts, spacing, responsive layouts & animations.';
+        if (/javascript/.test(q)) return '⚡ **JavaScript:** Programming language jo web pages ko interactive aur dynamic banati hai (buttons, forms, APIs, games, web apps).';
+        if (/react/.test(q)) return '⚛️ **React:** Meta ki popular JavaScript library jo fast, reusable component-based web apps banane ke liye use hoti hai (SkillNux bhi React + Vite par bana hai!).';
+        if (/\bseo\b/.test(q)) return '📈 **SEO (Search Engine Optimization):** Website ko Google search me top par rank karane ki technique (keywords, content quality, speed, backlinks, meta tags).';
+        if (/ui\/ux|\bux\b/.test(q)) return '🎯 **UI/UX Design:** **UI** = app/website ka visual look (buttons, colors, layout). **UX** = user experience (kitna easy aur smooth use karna hai).';
+        if (/\bapi\b/.test(q)) return '🔌 **API (Application Programming Interface):** Do software systems ke beech data exchange karne ka bridge (e.g., SkillNux Razorpay ya Gemini API se connect hota hai).';
+        if (/\bai\b/.test(q)) return '🤖 **AI (Artificial Intelligence):** Machines/software jo human-like kaam karte hain — jaise questions samajhna, text/images generate karna, aur patterns analyze karna.';
+        if (/\bupi\b/.test(q)) return '💳 **UPI (Unified Payments Interface):** India ka instant bank-to-bank payment system (PhonePe, GPay, Paytm, BHIM) — SkillNux payouts seedha aapke UPI ID par aate hain.';
+        if (/\bgst\b/.test(q)) return '🧾 **GST (Goods & Services Tax):** India me goods aur services par lagne wala indirect tax. Businesses registration me optional GST number add kar sakte hain.';
+        if (/figma/.test(q)) return '🎨 **Figma:** Browser-based collaborative tool for UI/UX design, wireframing, and clickable prototypes.';
+        if (/canva/.test(q)) return '🖌️ **Canva:** Easy drag-and-drop graphic design platform for posters, thumbnails, reels covers, presentations, and social media posts.';
+        return '💼 **Freelancing:** Independently projects/skills sell karke clients se online paise kamana (full-time job ke bina). SkillNux students ko India ke businesses se connect karta hai!';
+      },
     },
     {
       id: 'skill_tips',
