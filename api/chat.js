@@ -56,20 +56,29 @@ async function callGemini({ apiKey, systemPrompt, history, message }) {
   if (Array.isArray(history)) {
     for (const h of history.slice(-10)) {
       if (!h || !h.text) continue;
-      contents.push({
-        role: h.role === 'user' ? 'user' : 'model',
-        parts: [{ text: String(h.text).slice(0, 1500) }],
-      });
+      const role = h.role === 'user' ? 'user' : 'model';
+      const text = String(h.text).slice(0, 1500);
+      // Gemini requires conversation to start with a 'user' turn
+      if (contents.length === 0 && role === 'model') continue;
+      if (contents.length > 0 && contents[contents.length - 1].role === role) {
+        contents[contents.length - 1].parts.push({ text });
+      } else {
+        contents.push({ role, parts: [{ text }] });
+      }
     }
   }
-  contents.push({ role: 'user', parts: [{ text: message }] });
+  if (contents.length > 0 && contents[contents.length - 1].role === 'user') {
+    contents[contents.length - 1].parts.push({ text: message });
+  } else {
+    contents.push({ role: 'user', parts: [{ text: message }] });
+  }
 
   const body = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
     contents,
     generationConfig: {
       temperature: 0.4,
-      maxOutputTokens: 1000,
+      maxOutputTokens: 1500,
     },
   });
 

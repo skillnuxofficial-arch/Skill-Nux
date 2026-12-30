@@ -39,7 +39,7 @@ export default function SupportChatBox() {
         storedUser = null;
       }
 
-      const history = updated.slice(-10).map((m) => ({
+      const history = messages.slice(-10).map((m) => ({
         role: m.sender === 'user' ? 'user' : 'assistant',
         text: m.text
       }));

@@ -241,7 +241,7 @@ export default function BusinessDashboard() {
     }
 
     // SkillNux AI response (uses /api/chat if configured on Vercel, else accurate local engine)
-    const history = updated.slice(-10).map(m => ({
+    const history = messages.slice(-10).map(m => ({
       role: m.sender === user.email ? 'user' : 'assistant',
       text: m.text
     }));

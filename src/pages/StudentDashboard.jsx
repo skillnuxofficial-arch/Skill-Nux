@@ -315,7 +315,7 @@ export default function StudentDashboard() {
         ? Math.max(0, Number(ahead.score || 0) - Number(myEntry.score || 0))
         : 0;
 
-      const history = updated.slice(-10).map(m => ({
+      const history = messages.slice(-10).map(m => ({
         role: m.sender === user.email ? 'user' : 'assistant',
         text: m.text
       }));
