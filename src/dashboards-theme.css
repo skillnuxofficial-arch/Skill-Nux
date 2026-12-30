@@ -100,6 +100,11 @@
   color: #161616 !important;
 }
 
+.frosted-cream-theme .sidebar-nav .nav-item:hover .nav-label,
+.frosted-cream-theme .sidebar-nav .nav-item.active .nav-label {
+  color: #161616 !important;
+}
+
 .frosted-cream-theme .sidebar-nav .nav-item:hover .nav-icon,
 .frosted-cream-theme .sidebar-nav .nav-item.active .nav-icon {
   filter: invert(1) !important;

@@ -295,7 +295,7 @@ body {
 }
 
 /* NAV */
-nav {
+nav:not(.sidebar-nav) {
   position: fixed;
   top: 0;
   left: 0;
@@ -311,7 +311,7 @@ nav {
   transition: all .3s;
 }
 
-nav.scrolled {
+nav:not(.sidebar-nav).scrolled {
   padding: 10px 6%;
   background: rgba(7,9,16,0.97);
 }
@@ -2738,10 +2738,21 @@ select option {
 }
 
 .sidebar-nav {
+  position: relative;
+  top: auto;
+  left: auto;
+  right: auto;
+  z-index: auto;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-bottom: none;
   flex: 1;
   padding: 16px 12px;
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   gap: 4px;
   overflow-y: auto;
 }
@@ -6630,10 +6641,10 @@ select option {
 ═══════════════════════════════════════════════════ */
 @media(min-width: 901px) {
   .sidebar {
-    width: 70px !important;
+    width: 240px !important;
     transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.3s ease, background 0.3s ease;
     overflow: hidden;
-    background: rgba(7, 9, 20, 0.6) !important;
+    background: rgba(7, 9, 20, 0.9) !important;
     backdrop-filter: blur(15px) !important;
     -webkit-backdrop-filter: blur(15px) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -6641,17 +6652,17 @@ select option {
   
   .sidebar:hover {
     width: 240px !important;
-    background: rgba(11, 13, 26, 0.9) !important;
-    box-shadow: 12px 0 35px rgba(0, 0, 0, 0.55) !important;
+    background: rgba(11, 13, 26, 0.95) !important;
+    box-shadow: 12px 0 35px rgba(0, 0, 0, 0.35) !important;
     border-right: 1px solid rgba(0, 201, 200, 0.15) !important;
   }
   
   .main-content {
-    margin-left: 70px !important;
+    margin-left: 240px !important;
     transition: margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
   
-  /* Text and detail labels: fade & slide animate */
+  /* Keep all sidebar text visible on desktop */
   .sidebar .logo-n,
   .sidebar .biz-tag,
   .sidebar .user-name,
@@ -6663,134 +6674,66 @@ select option {
   .sidebar .nav-item::after,
   .sidebar .user-badge,
   .sidebar .nav-badge {
-    opacity: 0;
+    opacity: 1 !important;
     transition: opacity 0.15s ease;
     white-space: nowrap;
-    pointer-events: none;
-    display: none !important; /* Fully remove from flow when collapsed */
+    pointer-events: auto !important;
+    display: inline-block !important;
   }
   
-  .sidebar:hover .logo-n,
-  .sidebar:hover .biz-tag,
-  .sidebar:hover .user-name,
-  .sidebar:hover .user-skill,
-  .sidebar:hover .user-type,
-  .sidebar:hover .user-city,
-  .sidebar:hover .nav-label,
-  .sidebar:hover .sidebar-logo > div:not(.logo-c),
-  .sidebar:hover .nav-item::after,
-  .sidebar:hover .user-badge,
-  .sidebar:hover .nav-badge {
-    opacity: 1;
-    pointer-events: auto;
-    display: inline-block !important; /* Return to flow when expanded */
-    transition: opacity 0.3s ease 0.1s;
-  }
-
-  /* Return layouts */
-  .sidebar:hover .user-name { display: block !important; }
-  .sidebar:hover .user-skill { display: block !important; }
-  .sidebar:hover .user-type { display: block !important; }
-  .sidebar:hover .user-city { display: block !important; }
-  .sidebar:hover .user-badge { display: inline-flex !important; }
-  .sidebar:hover .nav-badge { display: inline-flex !important; }
-
-  /* Compact padding adjust when collapsed */
   .sidebar-logo {
-    padding: 24px 0 !important;
-    justify-content: center !important;
-    width: 100% !important;
-    display: flex !important;
-  }
-  
-  .sidebar:hover .sidebar-logo {
     padding: 24px 20px !important;
     justify-content: flex-start !important;
+    width: 100% !important;
+    display: flex !important;
   }
   
   .user-info {
-    padding: 20px 0 !important;
+    padding: 20px !important;
     display: flex !important;
     flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
-    width: 100% !important;
-  }
-  
-  .sidebar:hover .user-info {
     align-items: flex-start !important;
     justify-content: flex-start !important;
-    padding: 20px !important;
+    width: 100% !important;
   }
   
   .user-avatar {
-    width: 44px;
-    height: 44px;
-    margin: 0 auto !important;
+    width: 48px;
+    height: 48px;
+    margin: 0 0 10px 0 !important;
     box-shadow: 0 0 10px rgba(0, 201, 200, 0.2);
     transition: all 0.3s ease;
   }
-
-  .sidebar:hover .user-avatar {
-    margin: 0 0 12px 0 !important;
-  }
   
-  /* nav container spacing */
   .sidebar-nav {
-    padding: 16px 0 !important;
-    transition: padding 0.3s ease;
-    align-items: center !important;
-  }
-  
-  .sidebar:hover .sidebar-nav {
     padding: 16px 12px !important;
+    transition: padding 0.3s ease;
     align-items: stretch !important;
   }
 
-  /* nav icon centering when collapsed */
   .nav-item {
-    padding: 12px 0 !important;
-    justify-content: center !important;
+    padding: 12px 20px !important;
+    justify-content: flex-start !important;
     width: 100% !important;
-    border-radius: 0 !important;
+    border-radius: 10px !important;
     display: flex !important;
     align-items: center !important;
   }
   
-  .sidebar:hover .nav-item {
-    padding: 12px 20px !important;
-    justify-content: flex-start !important;
-    border-radius: 8px !important;
-  }
-  
   .nav-icon {
-    margin: 0 !important;
+    margin-right: 12px !important;
     font-size: 18px;
     transition: margin 0.3s ease;
   }
-  
-  .sidebar:hover .nav-icon {
-    margin-right: 12px !important;
-  }
 
-  /* Nav Section dividers when collapsed */
   .nav-section {
-    font-size: 0px !important;
-    height: 1px;
-    width: 30px;
-    background: rgba(255, 255, 255, 0.08);
-    margin: 15px auto !important;
-    padding: 0 !important;
-    text-align: center !important;
-  }
-
-  .sidebar:hover .nav-section {
-    font-size: 11px !important;
+    font-size: 10px !important;
+    font-weight: 700;
     height: auto;
     width: auto;
     background: transparent;
-    margin: 20px 0 10px !important;
-    padding: 0 20px !important;
+    margin: 0 !important;
+    padding: 12px 14px 6px !important;
     text-align: left !important;
   }
 }
